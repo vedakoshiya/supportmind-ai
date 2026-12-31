@@ -72,36 +72,41 @@ const Support = (() => {
   }
 
   // Rank FAQ titles and keywords with binary TF-IDF cosine similarity.
-  function retrieve(text, library = articles) {
+  function lookup(text, library) {
     const query = new Set(tokens(text));
     const docs = library.map(a => new Set(tokens(a.title + ' ' + a.terms)));
     const df = counts(docs.flatMap(doc => [...doc]));
     const weight = word => (1 + Math.log((1 + docs.length) / (1 + (df.get(word) || 0)))) ** 2;
     const length = set => Math.sqrt([...set].reduce((n, w) => n + weight(w), 0));
     const qLength = length(query);
-    if (!qLength) return null;
+    if (!qLength) return { reason: 'missing', match: null };
     const ranked = docs.map((doc, index) => {
       const hits = [...doc].filter(w => query.has(w));
       const dot = hits.reduce((n, w) => n + weight(w), 0);
       return { article: library[index], hits, score: dot / (qLength * length(doc) || 1) };
     }).sort((a, b) => b.score - a.score);
     const top = ranked[0];
-    if (!top || top.score < 0.17 || top.score - (ranked[1]?.score || 0) < 0.045) return null;
-    if (top.hits.length === 1 && ['order','account','card','payment','billing','download','page','item','screen','access','where'].includes(top.hits[0])) return null;
-    return top;
+    if (!top || top.score < 0.17) return { reason: 'missing', match: null };
+    if (top.score - (ranked[1]?.score || 0) < 0.045) return { reason: 'ambiguous', match: null };
+    const generic = ['order','account','card','payment','billing','download','page','item','screen','access','where'];
+    if (top.hits.length === 1 && generic.includes(top.hits[0])) return { reason: 'vague', match: null };
+    return { reason: 'matched', match: top };
+  }
+
+  function retrieve(text, library = articles) {
+    return lookup(text, library).match;
   }
 
   function analyze(text, library = articles) {
-    const match = retrieve(text, library);
-    const urgent = /\b(urgent|asap|outage|fraud|hacked|unauthorized|immediately|blocked)\b/i.test(text);
+    const urgent = /\b(urgent|asap|outage|immediately|blocked)\b/i.test(text);
     const negative = /\b(frustrated|angry|terrible|worst|upset|unhappy|disappointed|frustrating)\b|not happy/i.test(text);
     const positive = /\b(love|happy|excellent|great|amazing)\b/i.test(text);
-    const sensitive = /\b(fraud|hacked|unauthorized|stolen)\b/i.test(text);
+    const sensitive = /\b(fraud|hacked|unauthori[sz]ed|stolen|compromised|account takeover)\b/i.test(text);
     return {
       category: classify(text),
       tone: negative ? 'Frustrated' : positive ? 'Positive' : 'Neutral',
       priority: urgent || sensitive ? 'High' : 'Normal',
-      match: sensitive ? null : match
+      ...(sensitive ? { reason: 'sensitive', match: null } : lookup(text, library))
     };
   }
   return { articles, classify, retrieve, analyze };
