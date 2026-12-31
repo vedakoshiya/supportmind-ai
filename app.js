@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const localAccount = typeof Workspace !== 'undefined';
+const touring = !localAccount && new URLSearchParams(location.search).get('tour') === '1';
 const storageKey = 'supportmind.demo.v1';
 const initial = [
   ['Maya Singh', 'Charged twice for my order', 'Hi, I see two identical charges on my card for one order. I was charged twice and I’m frustrated. Can someone check this ASAP?'],
@@ -13,11 +14,12 @@ const initial = [
 
 let data = { tickets: initial, custom: [] };
 const storageWarning = () => { $('storage').textContent = 'Session only · storage unavailable'; };
-if (!localAccount) try {
+if (!localAccount && !touring) try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved?.tickets?.length && Array.isArray(saved.custom)) data = saved;
 } catch { storageWarning(); }
 function save() {
+  if (touring) return;
   if (localAccount) return Workspace.schedule();
   try { localStorage.setItem(storageKey, JSON.stringify(data)); }
   catch { storageWarning(); }
@@ -166,7 +168,7 @@ function detail(t, info) {
     const [label, guidance] = reviewReasons[info.reason];
     draft.classList.add('review');
     draft.append(el('p', label + ' · ' + guidance));
-    if (info.reason === 'missing' && !t.done) {
+    if (!touring && info.reason === 'missing' && !t.done) {
       draft.append(button('Create FAQ from ticket', () => openForm('faq', t), 'add-policy'));
     }
   }
@@ -208,6 +210,7 @@ function detail(t, info) {
   }
   draft.append(input, actions);
   if (localAccount && source) draft.append(...Workspace.drafting(t, source, input));
+  if (touring) toggle.hidden = true;
   $('detail').append(title, message, draft);
 }
 
@@ -237,6 +240,7 @@ function renderReports() {
   for (const [key, [label]] of Object.entries(metrics)) {
     const control = button('', () => filterBy(key));
     control.append(el('span', label), el('strong', counts[key]));
+    if (touring) control.disabled = true;
     stats.append(control);
   }
 
@@ -299,7 +303,7 @@ function renderReports() {
 function navigate(page) {
   const titles = { inbox: 'Team inbox', knowledge: 'Knowledge base', reports: 'Analytics' };
   $('heading').textContent = titles[page];
-  $('metrics').hidden = page !== 'inbox';
+  $('metrics').hidden = touring || page !== 'inbox';
   document.querySelectorAll('nav button').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.page === page));
     $(b.dataset.page).hidden = b.dataset.page !== page;
@@ -387,6 +391,7 @@ $('entry').onsubmit = event => {
   }
   save();
   $('modal').close();
+  if (touring && form.dataset.origin === '1045') tourStep(2);
 };
 $('create').onclick = () => openForm('ticket');
 $('add').onclick = () => openForm('faq');
@@ -397,7 +402,10 @@ if (localAccount) {
   Workspace.start();
 } else {
   navigate('inbox');
-  $('guide').hidden = false;
+  $('guide').hidden = touring;
+  $('tour-start').hidden = touring;
+  $('tour-start').onclick = () => { location.search = '?tour=1'; };
+  if (touring) beginTour();
   $('guide').onclick = showScenarios;
 }
 
@@ -415,9 +423,7 @@ function showScenarios() {
     if (!data.tickets.some(t => t.id === id)) continue;
     const item = button('', () => {
       panel.close();
-      active = id;
-      filterBy('All');
-      if (window.innerWidth < 761) $('detail').scrollIntoView();
+      focusTicket(id);
     });
     item.append(el('strong', title), el('p', description));
     panel.append(item);
@@ -428,4 +434,53 @@ function showScenarios() {
   panel.onclose = () => panel.remove();
   document.body.append(panel);
   panel.showModal();
+}
+
+// A disposable walkthrough uses its own in-memory data. The saved inbox is never loaded here.
+function beginTour() {
+  $('storage').textContent = '●  Guided demo';
+  document.querySelector('footer').textContent = 'Fictional store · Tour changes disappear when you leave.';
+  document.querySelector('#entry p').textContent = 'Temporary example. Nothing is sent or saved.';
+  $('create').hidden = true;
+  document.querySelector('nav').hidden = true;
+  $('add').hidden = true;
+  $('inbox').querySelector('aside').hidden = true;
+  $('inbox').classList.add('solo');
+  $('tour').hidden = false;
+  tourStep(0);
+}
+
+function tourStep(index) {
+  const scenes = [
+    ['Check a billing reply', 'Maya was charged twice. Compare her draft with the approved article and the words that matched.', 'Find a policy gap'],
+    ['Handle a missing policy', 'Noah asks for a discount. Review the fictional policy before saving it as an FAQ.', 'Review sample FAQ'],
+    ['Check the new draft', 'The same ticket now has an answer. Edit the wording if needed. No message goes out.', 'See coverage'],
+    ['Measure the change', 'Compare the live coverage below with the starting point of 4 out of 5 open tickets. These are sample records.', 'Finish tour']
+  ];
+  const [title, description, next] = scenes[index];
+  const exit = () => { location.search = ''; };
+  const advance = () => {
+    if (index === 3) return exit();
+    if (index === 1) {
+      openForm('faq', data.tickets.find(t => t.id === 1045));
+      $('sample').click();
+      return;
+    }
+    tourStep(index + 1);
+  };
+  if (index === 3) navigate('reports');
+  else {
+    active = index === 0 ? 1048 : 1045;
+    filterBy('All');
+    const source = $('detail').querySelector('details');
+    if (source) source.open = true;
+  }
+  const copy = el('div');
+  copy.append(el('small', 'GUIDED DEMO  /  ' + (index + 1) + ' OF 4'), el('h2', title), el('p', description));
+  const controls = row(button(next, advance, 'primary'));
+  if (index !== 3) controls.append(button('Exit tour', exit, 'link-button'));
+  $('tour').replaceChildren(copy, controls);
+  $('tour').tabIndex = -1;
+  $('tour').focus({preventScroll: true});
+  if (index) $('tour').scrollIntoView({block: 'start'});
 }

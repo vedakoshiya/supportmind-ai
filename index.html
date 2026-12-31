@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try a support inbox that prioritizes requests, shows the source of each suggested reply and flags missing policies for a person to review.">
   <title>SupportMind AI · Support desk</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="engine.js"></script>
@@ -20,7 +21,8 @@
     <span class="local" id="storage">● &nbsp; Browser demo</span>
   </div></header>
   <main class="wrap">
-    <div class="bar heading"><h1 id="heading">Team inbox</h1><div class="actions"><button id="guide" hidden>Try a scenario</button><button id="create" class="primary">＋ New ticket</button></div></div>
+    <div class="bar heading"><h1 id="heading">Team inbox</h1><div class="actions"><button id="tour-start" hidden>Start 1-minute tour</button><button id="guide" hidden>Try a scenario</button><button id="create" class="primary">＋ New ticket</button></div></div>
+    <section id="tour" hidden aria-label="Guided example"></section>
     <div id="metrics" aria-label="Filter inbox by status"></div>
     <section id="inbox" class="split">
       <aside>
