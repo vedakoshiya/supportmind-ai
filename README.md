@@ -1,23 +1,39 @@
 # SupportMind AI
 
-[Open the live demo](https://vedakoshiya.github.io/supportmind-ai/) · [Download the project](https://github.com/vedakoshiya/supportmind-ai/archive/refs/heads/main.zip)
+[Try the guided demo](https://vedakoshiya.github.io/supportmind-ai/?tour=1) · [Read the case study](https://vedakoshiya.github.io/supportmind-ai/docs/) · [Open the inbox](https://vedakoshiya.github.io/supportmind-ai/) · [Download the project](https://github.com/vedakoshiya/supportmind-ai/archive/refs/heads/main.zip)
 
-SupportMind routes support tickets for a fictional store, finds relevant FAQ articles, and drafts replies for human review. Try the sample inbox immediately, or run the local workspace for accounts, PDF extraction and optional model-assisted drafting.
+**Which tickets need a human decision?** SupportMind helps agents prioritize urgent requests, verify replies against a source and identify gaps in a store’s support policies.
+
+[![SupportMind analytics showing four of five open tickets matched to FAQs and a nonprofit question awaiting review](docs/reports.png)](https://vedakoshiya.github.io/supportmind-ai/?tour=1)
+
+## Try two tickets in one minute
+
+Open the browser demo and choose **Start 1-minute tour**. No account or model download is required. This walkthrough runs on fictional records in memory and leaves the saved inbox untouched.
+
+1. **Check a duplicate charge.** Compare Maya’s draft with the billing article and the words that matched.
+2. **Find a gap.** Noah asks for a nonprofit discount. There is no approved answer yet.
+3. **Review a sample FAQ.** Check the proposed wording and save it. A draft appears for Noah. No messages are sent.
+4. **Inspect the result.** The number of open tickets with a source moves from **4 of 5 to 5 of 5**. All five tickets remain open. This measures FAQ coverage on the example data. It says nothing about accuracy, resolution time or customer outcomes.
+
+Open [the case study](https://vedakoshiya.github.io/supportmind-ai/docs/) for the full story. To view a downloaded copy, open `docs/index.html`.
+
+## Choose a workspace
 
 | Capability | Browser demo | Local workspace |
 | --- | --- | --- |
-| Ticket routing, priority, tone and analytics | Yes | Yes |
+| Ticket routing, priority, tone, FAQ coverage and CSV summaries | Yes | Yes |
 | FAQ lookup and editable suggested replies | Yes | Yes |
 | Storage | Browser storage | Per-account SQLite |
 | Sign-in and PDF import | — | Yes |
 | Alternative replies with Ollama | — | Optional |
 
-## A one-minute walkthrough
+## Explore your own inbox
 
-1. Select **Try a scenario** and choose **Investigate a duplicate charge**. See why the message is tagged Billing and High priority. Expand **Source** to compare the proposed reply with the FAQ and matching words.
-2. Select **Needs review** and open **Team plan for a nonprofit**. The store has no policy on nonprofit discounts, so a person needs to review the ticket.
-3. Go to **Knowledge base → Add FAQ**. Use the title *Nonprofit discounts*, the keywords *nonprofit organizations discount team plan*, and the sample answer *Please contact our partnerships team to check eligibility.*
-4. Return to **Inbox**, select **All tickets** and search for `#1045`. Check the new suggestion, edit the draft, and select **Resolve**. In **Analytics**, the open count drops by one. Reopen the ticket from the Resolved filter.
+Start in **Analytics**. The report covers the whole inbox regardless of the current search. Click a status count to filter the inbox or click a review row to open the ticket. The CSV contains aggregate counts by decision, priority and category. High priority and review counts may overlap.
+
+- **Missing guidance** allows a reviewer to create an FAQ directly from the ticket. Write a general policy, keep personal details out and check the preview before saving. A previously edited reply stays intact.
+- **More detail needed** and **Overlapping answers** call for clarification or a closer look at the articles.
+- **Sensitive request** withholds the suggested reply and flags the ticket for a specialist. This is a local review flag. It never dispatches the request to another system.
 
 Select a count to filter the inbox. High priority and Needs review can overlap. Search matches names, ticket IDs, categories, message text and FAQ titles. Use **Restore suggestion** to recover the source-based reply, or **Undo restore** to get your edits back.
 
@@ -74,6 +90,18 @@ node --test
 ```
 
 The Python tests create temporary databases and in-memory PDF samples. Ollama responses are simulated for repeatable tests. These checks cover known cases and do not estimate real-world accuracy.
+
+### Optional browser checks
+
+With the Python environment above, install the separate browser test dependency and run the checks from the project directory.
+
+~~~cmd
+.\.venv\Scripts\python.exe -m pip install playwright
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe browser_check.py
+~~~
+
+The checks exercise a disposable inbox at four widths (320, 390, 768 and 1366 pixels), draft preservation, CSV download, tour isolation and a real local Flask session with a temporary database and generated PDF. Set CHROMIUM_PATH to an installed Chromium executable to use that binary instead of the Playwright download. The checks do not require Ollama.
 
 ### Live integration check
 
