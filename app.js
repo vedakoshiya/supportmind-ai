@@ -231,31 +231,61 @@ $('ask').onsubmit = event => {
   field.value = '';
 };
 function renderReports() {
-  const open = data.tickets.filter(t => !t.done).map(analyze);
+  const report = DeskQueue.snapshot(data.tickets, analyze);
+  const { counts, categories, reasons, coverage, review, info } = report;
   const stats = el('div', undefined, 'stats');
-  for (const [label, value] of [
-    ['Open', open.length], ['High priority', open.filter(i => i.priority === 'High').length],
-    ['Without an FAQ', open.filter(i => !i.match).length], ['Resolved', data.tickets.length - open.length]
-  ]) {
-    const card = el('div');
-    card.append(el('small', label), el('h2', value));
-    stats.append(card);
+  for (const [key, [label]] of Object.entries(metrics)) {
+    const control = button('', () => filterBy(key));
+    control.append(el('span', label), el('strong', counts[key]));
+    stats.append(control);
   }
-  const chart = el('article', undefined, 'pad');
-  chart.append(el('h2', 'Open tickets by category'));
-  const counts = new Map();
-  open.forEach(i => counts.set(i.category, (counts.get(i.category) || 0) + 1));
-  if (!open.length) chart.append(el('p', 'All tickets resolved.'));
-  for (const [label, count] of counts) {
-    const bar = el('progress');
-    bar.setAttribute('aria-label', label);
-    bar.max = open.length;
-    bar.value = count;
-    chart.append(row(el('b', label), el('span', String(count))), bar);
-  }
-  $('analytics').replaceChildren(stats, chart);
-}
 
+  const overview = el('div', undefined, 'overview');
+  const panel = el('article', undefined, 'coverage');
+  const ring = el('div', undefined, 'ring');
+  const ns = 'http://www.w3.org/2000/svg';
+  const dial = document.createElementNS(ns, 'svg');
+  dial.setAttribute('viewBox', '0 0 120 120');
+  dial.setAttribute('aria-hidden', 'true');
+  for (const value of [100, coverage ?? 0]) {
+    const circle = document.createElementNS(ns, 'circle');
+    for (const [name, attr] of Object.entries({cx:60, cy:60, r:53, pathLength:100, 'stroke-dasharray':value + ' 100'})) {
+      circle.setAttribute(name, attr);
+    }
+    dial.append(circle);
+  }
+  ring.append(dial, el('strong', coverage === null ? '—' : coverage + '%'));
+  const desc = el('div');
+  desc.append(el('small', 'FAQ COVERAGE'), el('h2', counts.Open
+    ? reasons.matched + ' of ' + counts.Open + ' open tickets have a source' : 'No open tickets'),
+    el('p', 'A match gives the agent a draft to check. Every reply still needs approval.'));
+  panel.append(ring, desc);
+  const chart = el('article', undefined, 'pad workload');
+  chart.append(el('h2', 'Open tickets by category'));
+  if (!counts.Open) chart.append(el('p', 'All tickets resolved.'));
+  for (const bucket of categories) {
+    const bar = el('progress');
+    bar.setAttribute('aria-label', bucket.name);
+    bar.max = counts.Open;
+    bar.value = bucket.total;
+    const group = el('div', undefined, 'bucket');
+    group.append(el('span', bucket.name), bar, el('b', bucket.total));
+    chart.append(group);
+  }
+  overview.append(panel, chart);
+
+  const tasks = el('article', undefined, 'pad followup');
+  tasks.append(el('h2', 'Needs a human decision'), el('p',
+    review.length ? 'These open tickets have no usable source. High priority comes first.' : 'No open tickets need a source check.'));
+  for (const ticket of review) {
+    const result = info.get(ticket.id);
+    const task = button('', () => focusTicket(ticket.id));
+    task.append(el('span', '#' + ticket.id, 'meta'), el('strong', ticket.subject),
+      el('span', reviewReasons[result.reason][0], 'reason'), el('span', 'Review →'));
+    tasks.append(task);
+  }
+  $('analytics').replaceChildren(stats, overview, tasks);
+}
 function navigate(page) {
   const titles = { inbox: 'Team inbox', knowledge: 'Knowledge base', reports: 'Analytics' };
   $('heading').textContent = titles[page];
