@@ -59,7 +59,7 @@ def create_app(database=None):
 
     @app.get("/<filename>")
     def asset(filename):
-        if filename not in {"style.css", "engine.js", "workspace.js", "app.js"}:
+        if filename not in {"style.css", "engine.js", "queue.js", "workspace.js", "app.js"}:
             abort(404)
         return send_from_directory(ROOT, filename)
 

@@ -37,6 +37,9 @@ class WorkspaceTest(unittest.TestCase):
 
     def test_assets_and_database_boundary(self):
         self.assertIn(b"workspace.js", self.client.get("/").data)
+        for name in ("app.js", "workspace.js", "queue.js", "engine.js", "style.css"):
+            with self.client.get("/" + name) as response:
+                self.assertEqual(response.status_code, 200)
         for path in ["/server.py", "/instance/desk.sqlite3", "/storage.py"]:
             self.assertEqual(self.client.get(path).status_code, 404)
 
