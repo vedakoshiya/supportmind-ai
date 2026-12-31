@@ -323,19 +323,23 @@ function openForm(kind, origin = null) {
   $('thirdLabel').textContent = ticket ? 'Customer message' : 'Approved answer';
   $('save').textContent = ticket ? 'Create ticket' : 'Save FAQ';
   const fields = $('entry').elements;
+  fields.first.placeholder = fields.second.placeholder = '';
   fields.first.maxLength = ticket ? 60 : 100;
   fields.second.maxLength = ticket ? 120 : 240;
   $('entry').dataset.origin = origin ? String(origin.id) : '';
   const preview = $('preview');
   preview.hidden = !origin;
   $('sample').hidden = !origin || localAccount || origin.id !== 1045;
+  $('sample').onclick = null;
   if (origin) {
-    fields.first.value = origin.subject.slice(0, 100);
-    fields.second.value = origin.body.slice(0, 240);
+    // Keep private ticket wording out of shared guidance unless the reviewer types it.
+    fields.first.placeholder = 'Short policy name';
+    fields.second.placeholder = 'Only general keywords, without customer details';
     const refresh = () => {
       const proposed = {title: fields.first.value, terms: fields.second.value};
       const result = Support.analyze(origin.subject + ' ' + origin.body, [proposed, ...library()]);
       const matched = result.match?.article === proposed;
+      notifyForm('');
       preview.textContent = 'Ticket #' + origin.id + (matched
         ? ' matches this FAQ. Remove personal details and use approved policy text only.'
         : ' still needs review. Try more specific keywords.');
@@ -345,7 +349,7 @@ function openForm(kind, origin = null) {
       fields.first.value = 'Nonprofit discounts';
       fields.second.value = 'nonprofit organizations discount team plan';
       fields.third.value = 'Please contact our partnerships team to check eligibility.';
-      fields.third.setCustomValidity('');
+      for (const field of [fields.first, fields.second, fields.third]) field.setCustomValidity('');
       refresh();
     };
     refresh();
@@ -384,13 +388,14 @@ $('entry').onsubmit = event => {
     const before = DeskQueue.snapshot(data.tickets, analyze).reasons.matched;
     data.custom.unshift(article);
     if (origin) {
+      $('modal').close();
       focusTicket(origin.id);
       const after = DeskQueue.snapshot(data.tickets, analyze).reasons.matched;
       notify('FAQ matches · Open tickets with sources ' + before + ' → ' + after);
     } else renderKnowledge();
   }
   save();
-  $('modal').close();
+  if ($('modal').open) $('modal').close();
   if (touring && form.dataset.origin === '1045') tourStep(2);
 };
 $('create').onclick = () => openForm('ticket');
@@ -458,7 +463,7 @@ function tourStep(index) {
     ['Measure the change', 'Compare the live coverage below with the starting point of 4 out of 5 open tickets. These are sample records.', 'Finish tour']
   ];
   const [title, description, next] = scenes[index];
-  const exit = () => { location.search = ''; };
+  const exit = () => { location.replace(location.pathname); };
   const advance = () => {
     if (index === 3) return exit();
     if (index === 1) {
@@ -481,6 +486,6 @@ function tourStep(index) {
   if (index !== 3) controls.append(button('Exit tour', exit, 'link-button'));
   $('tour').replaceChildren(copy, controls);
   $('tour').tabIndex = -1;
-  $('tour').focus({preventScroll: true});
+  if (index) $('tour').focus({preventScroll: true});
   if (index) $('tour').scrollIntoView({block: 'start'});
 }

@@ -254,3 +254,15 @@ nav button[aria-pressed=true] { background:#214a4e; color:#b0f4df }
   #inbox.solo #detail { display:block }
   #inbox.solo .draft { margin:12px }
 }
+
+#tour:focus { outline:2px solid #388a7b; outline-offset:2px }
+@media(max-width:520px) {
+  #tour-start { flex:1 0 100% }
+  .heading .actions button { flex-grow:1 }
+  .heading .actions { width:100% }
+  .heading { align-items:flex-start }
+  .metric { gap:4px; padding:9px 7px; font-size:13px }
+  .metric strong { font-size:19px }
+  dialog { padding:18px }
+  #tour .bar { gap:8px }
+}
