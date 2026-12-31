@@ -14,10 +14,12 @@ SupportMind routes support tickets for a fictional store, finds relevant FAQ art
 
 ## A one-minute walkthrough
 
-1. Open **Charged twice for my order**. See why the message is tagged Billing and High priority. Expand **Source** to compare the proposed reply with the FAQ and matching words.
-2. Select **Team plan for a nonprofit**. The store has no policy on nonprofit discounts, so a person needs to review the ticket.
+1. Select **Try a scenario** and choose **Investigate a duplicate charge**. See why the message is tagged Billing and High priority. Expand **Source** to compare the proposed reply with the FAQ and matching words.
+2. Select **Needs review** and open **Team plan for a nonprofit**. The store has no policy on nonprofit discounts, so a person needs to review the ticket.
 3. Go to **Knowledge base → Add FAQ**. Use the title *Nonprofit discounts*, the keywords *nonprofit organizations discount team plan*, and the sample answer *Please contact our partnerships team to check eligibility.*
-4. Return to the nonprofit ticket. Check the new suggestion, edit the draft, and select **Resolve**. In **Analytics**, the open count drops by one. Reopen the ticket from the Resolved filter.
+4. Return to **Inbox**, select **All tickets** and search for `#1045`. Check the new suggestion, edit the draft, and select **Resolve**. In **Analytics**, the open count drops by one. Reopen the ticket from the Resolved filter.
+
+Select a count to filter the inbox. High priority and Needs review can overlap. Search matches names, ticket IDs, categories, message text and FAQ titles. Use **Restore suggestion** to recover the source-based reply, or **Undo restore** to get your edits back.
 
 You can also ask a standalone question in **Knowledge base**. Try “Can I download my invoice?” and compare it with “Where can I park my bicycle?”
 
@@ -37,10 +39,12 @@ Extract the ZIP, open a terminal in the folder containing `server.py` and use Py
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe server.py
+.\.venv\Scripts\python.exe launch.py
 ```
 
-On macOS or Linux, use `python3 -m venv .venv` and replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. Open [the local workspace](http://127.0.0.1:5078/) and select **Create account**. Use a unique password with at least 12 characters. Accounts belong to this installation. Restarting the process signs users out and preserves saved records. Stop the server with Ctrl+C.
+Once dependencies are installed, Windows users can double-click **Start-SupportMind.cmd** instead. The launcher checks for a running Ollama service and can start a temporary local instance if the executable is installed. It never downloads a model.
+
+On macOS or Linux, use `python3 -m venv .venv` and replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. Open the address printed in the terminal (normally [the local workspace](http://127.0.0.1:5078/)) and select **Create account**. Use a unique password with at least 12 characters. Accounts belong to this installation. Restarting the process signs users out and preserves saved records. Stop the server with Ctrl+C.
 
 ### Import a policy
 
@@ -50,7 +54,7 @@ Under **Knowledge base → Import PDF**, choose a trusted, unlocked text PDF up 
 
 Install [Ollama](https://ollama.com/) and start it locally. If needed, download the default model once with `ollama pull qwen2.5:1.5b`. Open a ticket that has an FAQ match and select **Generate alternative**. Compare the result against the article before selecting **Use this version**. A failed request leaves the original draft intact. No messages are sent to customers.
 
-The default endpoint is `127.0.0.1:11434`. To use another local port or installed model, set `SUPPORTMIND_PORT` or `SUPPORTMIND_MODEL` before starting the server. Use a local model. The request includes the ticket subject, body and matched answer. Treat every output as a suggestion that may contain errors.
+The launcher first checks `127.0.0.1:11434` and uses an available loopback port if it starts its own service. To use another local port or installed model, set `SUPPORTMIND_PORT` or `SUPPORTMIND_MODEL` before starting the server. Use a local model. The request includes the ticket subject, body and matched answer. Treat every output as a suggestion that may contain errors.
 
 ### Troubleshooting
 
@@ -65,11 +69,15 @@ The HTML, CSS and JavaScript demo also runs by opening `index.html`. Flask serve
 Run the browser engine tests with Node.js 22+ and the backend suite in the Python environment above.
 
 ```powershell
-node --test engine.test.js
+node --test
 .\.venv\Scripts\python.exe -m unittest -v
 ```
 
 The Python tests create temporary databases and in-memory PDF samples. Ollama responses are simulated for repeatable tests. These checks cover known cases and do not estimate real-world accuracy.
+
+### Live integration check
+
+After installing the model, run `.\.venv\Scripts\python.exe smoke.py` from the project directory. It starts a temporary HTTP server and database, registers a disposable account, signs out and back in, imports a generated PDF, saves and reloads a ticket, and checks that a real model reply mentions the required invoice steps. It needs no personal data. This check is separate from the offline unit tests.
 
 ## Scope and privacy
 
