@@ -51,25 +51,57 @@ const row = (...items) => {
   return bar;
 };
 
+const metrics = {
+  Open: ['Open tickets', 'M3 13 6 4h12l3 9v7H3z M3 13h5l2 3h4l2-3h5'],
+  Urgent: ['High priority', 'M12 3 2 20h20L12 3z M12 9v4m0 3v.5'],
+  Review: ['Needs review', 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M8 9h8m-8 4h5'],
+  Resolved: ['Resolved', 'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9Z M8 12l3 3 5-6']
+};
+
+function initials(t) {
+  const avatar = el('span', t.name.trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase(), 'avatar');
+  avatar.dataset.color = t.id % 5;
+  avatar.setAttribute('aria-hidden', 'true');
+  return avatar;
+}
+
+function filterBy(view) {
+  filter = view;
+  $('search').value = '';
+  navigate('inbox');
+}
+
+function metric(key, count) {
+  const [label, path] = metrics[key];
+  const control = button('', () => filterBy(key), 'metric');
+  control.dataset.key = key;
+  control.setAttribute('aria-pressed', String(filter === key));
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS(icon.namespaceURI, 'path');
+  line.setAttribute('d', path);
+  icon.append(line);
+  control.append(icon, el('span', label), el('strong', String(count)));
+  return control;
+}
+
 function renderInbox() {
-  const query = $('search').value.toLowerCase().trim();
-  const matches = data.tickets.filter(t =>
-    [t.id, t.name, t.subject, t.body].join(' ').toLowerCase().includes(query));
-  const groups = {
-    Open: matches.filter(t => !t.done),
-    Resolved: matches.filter(t => t.done),
-    All: matches
-  };
-  $('filters').replaceChildren(...Object.entries(groups).map(([name, tickets]) =>
-    button(name + ' ' + tickets.length, () => { filter = name; renderInbox(); },
-      name === filter ? 'selected' : '')));
-  const visible = groups[filter];
+  const { views, counts, info } = DeskQueue.build(data.tickets, analyze, $('search').value);
+  $('metrics').replaceChildren(...Object.keys(metrics).map(key => metric(key, counts[key])));
+  const visible = views[filter];
+  const label = (metrics[filter]?.[0] || 'All tickets') + ' · ' + visible.length;
+  $('filters').replaceChildren(el('b', label),
+    button('All tickets', () => filterBy('All'), 'link-button'));
   const ticket = visible.find(t => t.id === active) || visible[0];
   active = ticket?.id;
   $('queue').replaceChildren();
   $('detail').replaceChildren();
   if (!ticket) {
-    $('detail').append(el('p', 'No matching tickets. Change the filter or search.', 'pad'));
+    const empty = el('div', undefined, 'pad');
+    empty.append(el('h2', 'No tickets here'), el('p', 'Try another queue or clear the search.'),
+      button('Show all tickets', () => filterBy('All')));
+    $('detail').append(empty);
     return;
   }
   for (const t of visible) {
@@ -79,16 +111,17 @@ function renderInbox() {
       if (window.innerWidth < 761) $('detail').scrollIntoView();
     }, 'ticket');
     item.setAttribute('aria-pressed', String(t.id === active));
-    const high = analyze(t).priority === 'High' && !t.done;
+    const high = info.get(t.id).priority === 'High' && !t.done;
     const label = el('span', t.done ? 'Resolved' : high ? 'High' : '#' + t.id, high ? 'high' : 'meta');
-    item.append(row(el('b', t.name), label), el('strong', t.subject), el('span', t.body, 'preview'));
+    const summary = el('div', undefined, 'summary');
+    summary.append(row(el('b', t.name), label), el('strong', t.subject), el('span', t.body, 'preview'));
+    item.append(initials(t), summary);
     $('queue').append(item);
   }
-  detail(ticket);
+  detail(ticket, info.get(ticket.id));
 }
 
-function detail(t) {
-  const info = analyze(t);
+function detail(t, info) {
   const title = el('div', undefined, 'title');
   const toggle = button(t.done ? 'Reopen' : '✓  Resolve', () => {
     t.done = !t.done;
@@ -103,7 +136,7 @@ function detail(t) {
     info.priority === 'High' ? 'high' : ''), el('span', info.tone));
   title.append(tags);
   const message = el('div', undefined, 'message');
-  const avatar = el('span', t.name.split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase(), 'avatar');
+  const avatar = initials(t);
   const text = el('div');
   text.append(el('b', t.name), el('p', t.body));
   message.append(avatar, text);
@@ -121,7 +154,7 @@ function detail(t) {
   const input = el('textarea');
   input.setAttribute('aria-label', 'Reply draft');
   input.placeholder = 'Write a reply for review…';
-  input.rows = 6;
+  input.rows = 5;
   input.maxLength = 8000;
   input.value = t.draft ?? (source ? 'Hi ' + t.name.split(' ')[0] + ',\n\n' + source.answer : '');
   input.oninput = () => { t.draft = input.value; save(); };
@@ -135,7 +168,26 @@ function detail(t) {
       notify('Text selected · use Ctrl+C or ⌘C');
     }
   }, 'primary');
-  draft.append(input, row(el('small', 'Review before sharing'), copy));
+  const status = el('small', 'Review before sharing');
+  const actions = row(status, copy);
+  if (source) {
+    const original = 'Hi ' + t.name.split(' ')[0] + ',\n\n' + source.answer;
+    const restore = button('Restore suggestion', () => {
+      const previous = input.value;
+      input.value = original;
+      input.dispatchEvent(new Event('input'));
+      status.replaceChildren(button('Undo restore', () => {
+        input.value = previous;
+        input.dispatchEvent(new Event('input'));
+      }, 'link-button'));
+    }, 'link-button');
+    const changed = () => {
+      status.replaceChildren(input.value === original ? 'Review before sharing' : restore);
+    };
+    input.addEventListener('input', changed);
+    changed();
+  }
+  draft.append(input, actions);
   if (localAccount && source) draft.append(...Workspace.drafting(t, source, input));
   $('detail').append(title, message, draft);
 }
@@ -188,6 +240,7 @@ function renderReports() {
 function navigate(page) {
   const titles = { inbox: 'Team inbox', knowledge: 'Knowledge base', reports: 'Analytics' };
   $('heading').textContent = titles[page];
+  $('metrics').hidden = page !== 'inbox';
   document.querySelectorAll('nav button').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.page === page));
     $(b.dataset.page).hidden = b.dataset.page !== page;
@@ -240,11 +293,35 @@ if (localAccount) {
   Workspace.start();
 } else {
   navigate('inbox');
-  const help = el('details', undefined, 'demo-info');
-  const link = el('a', 'View setup instructions');
+  $('guide').hidden = false;
+  $('guide').onclick = showScenarios;
+}
+
+function showScenarios() {
+  const panel = el('dialog');
+  panel.className = 'scenarios';
+  panel.setAttribute('aria-label', 'Try a scenario');
+  panel.append(row(el('h2', 'Try a scenario'), button('Close', () => panel.close())));
+  const options = [
+    [1048, 'Investigate a duplicate charge', 'Compare the suggested reply with the FAQ in Source. Edit the draft, then try restoring it.'],
+    [1045, 'Handle an unanswered question', 'See what happens when the store has no approved policy on nonprofit discounts.'],
+    [1046, 'Find a delayed parcel', 'Inspect the delivery guidance, then resolve or reopen the ticket.']
+  ];
+  for (const [id, title, description] of options) {
+    if (!data.tickets.some(t => t.id === id)) continue;
+    const item = button('', () => {
+      panel.close();
+      active = id;
+      filterBy('All');
+      if (window.innerWidth < 761) $('detail').scrollIntoView();
+    });
+    item.append(el('strong', title), el('p', description));
+    panel.append(item);
+  }
+  const link = el('a', 'Set up the local workspace');
   link.href = 'https://github.com/vedakoshiya/supportmind-ai#local-workspace';
-  help.append(el('summary', 'Try the demo'), el('p',
-    'Open a ticket and expand Source to check the reply. Try the nonprofit request to see how an unanswered question is handled. Add a matching FAQ in Knowledge base, then reopen the ticket.'),
-    el('p', 'Sign-in, PDF import and model-assisted drafts run in the optional local workspace.'), link);
-  document.querySelector('.heading').after(help);
+  panel.append(el('p', 'For sign-in, PDF import and generated alternatives, run the local workspace.'), link);
+  panel.onclose = () => panel.remove();
+  document.body.append(panel);
+  panel.showModal();
 }

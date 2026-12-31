@@ -6,6 +6,7 @@
   <title>SupportMind AI · Support desk</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="engine.js"></script>
+  <script defer src="queue.js"></script>
   <!-- workspace -->
   <script defer src="app.js"></script>
 </head>
@@ -19,14 +20,15 @@
     <span class="local" id="storage">● &nbsp; Browser demo</span>
   </div></header>
   <main class="wrap">
-    <div class="bar heading"><h1 id="heading">Team inbox</h1><button id="create" class="primary">＋ New ticket</button></div>
+    <div class="bar heading"><h1 id="heading">Team inbox</h1><div class="actions"><button id="guide" hidden>Try a scenario</button><button id="create" class="primary">＋ New ticket</button></div></div>
+    <div id="metrics" aria-label="Filter inbox by status"></div>
     <section id="inbox" class="split">
       <aside>
         <div class="filters">
-          <input type="search" id="search" placeholder="Search tickets…" aria-label="Search tickets">
+          <input type="search" id="search" placeholder="Search name, topic or #ID…" aria-label="Search tickets">
           <div class="bar" id="filters"></div>
         </div>
-        <div id="queue"></div>
+        <div id="queue" aria-label="Ticket list"></div>
       </aside>
       <article id="detail"></article>
     </section>
