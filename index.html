@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SupportMind AI · Support desk</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="engine.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <strong class="brand"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="11" fill="#86f2cf"/>
+      <path d="M8 19v-2a10 10 0 0 1 20 0v5q0 6-8 6M10 15v7m16-7v7M16 16v3m4-3v3" fill="none" stroke="#103939" stroke-width="3" stroke-linecap="round"/>
+    </svg>SupportMind <small>AI</small></strong>
+    <nav aria-label="Workspace"><button data-page="inbox">Inbox</button><button data-page="knowledge">Knowledge base</button><button data-page="reports">Analytics</button></nav>
+    <span class="local" id="storage">● &nbsp; Local demo</span>
+  </div></header>
+  <main class="wrap">
+    <div class="bar heading"><h1 id="heading">Team inbox</h1><button id="create" class="primary">＋ New ticket</button></div>
+    <section id="inbox" class="split">
+      <aside>
+        <div class="filters">
+          <input type="search" id="search" placeholder="Search tickets…" aria-label="Search tickets">
+          <div class="bar" id="filters"></div>
+        </div>
+        <div id="queue"></div>
+      </aside>
+      <article id="detail"></article>
+    </section>
+    <section id="knowledge" hidden>
+      <div class="split">
+        <aside class="pad"><h2>Ask the help desk</h2>
+          <p>Try a question using the sample store’s policies.</p>
+          <div id="chat" aria-live="polite"></div>
+          <form id="ask"><label>Question<input required maxlength="400" name="question" placeholder="How do I return an item?"></label><button class="primary">Ask</button></form>
+        </aside>
+        <article class="pad"><div class="bar"><h2>FAQ articles</h2><button id="add">＋ Add FAQ</button></div><div id="articles"></div></article>
+      </div>
+    </section>
+    <section id="reports" hidden><div id="analytics"></div></section>
+    <footer>Demo workspace · Use fictional data only. Drafts stay in this browser.</footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <form id="entry">
+      <div class="bar"><h2 id="modalTitle"></h2><button type="button" aria-label="Close dialog" id="close">×</button></div>
+      <label><span id="firstLabel"></span><input name="first" required maxlength="60" autofocus></label>
+      <label><span id="secondLabel"></span><input name="second" required maxlength="120"></label>
+      <label><span id="thirdLabel"></span><textarea rows="5" required name="third" maxlength="2500"></textarea></label>
+      <p>Use fictional examples. Saved in this browser only.</p>
+      <button id="save" class="primary"></button>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body></html>
