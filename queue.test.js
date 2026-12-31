@@ -38,3 +38,38 @@ test('analysis runs once for each ticket regardless of group overlap', () => {
   build(tickets, t => { calls++; return classify(t); });
   assert.equal(calls, tickets.length);
 });
+
+const { snapshot } = require('./queue');
+
+test('coverage counts only open tickets and keeps urgent reviews in both queues', () => {
+  const report = snapshot([...tickets, {...tickets[2], id: 51, done: false, body: 'Stolen card'}], classify);
+  assert.equal(report.coverage, 33);
+  assert.equal(report.reasons.sensitive, 1);
+  assert.equal(report.reasons.matched, 1);
+  assert.deepEqual(report.review.map(t => t.id), [51, 53]);
+  assert.equal(report.categories.reduce((n, item) => n + item.review, 0), 2);
+  assert.equal(report.categories.reduce((n, item) => n + item.high, 0), 2);
+});
+
+test('coverage is undefined for an empty backlog, including a fully resolved inbox', () => {
+  assert.equal(snapshot([], classify).coverage, null);
+  assert.equal(snapshot([tickets[2]], classify).coverage, null);
+  assert.equal(snapshot([tickets[1]], classify).coverage, 0);
+});
+
+test('adding a matching policy updates coverage without closing the ticket', () => {
+  const { articles } = require('./engine');
+  const added = {title: 'Club sponsorship', terms: 'sponsor club', answer: 'Ask partnerships.'};
+  const after = snapshot(tickets, t => analyze(t.subject + ' ' + t.body, [added, ...articles]));
+  assert.equal(after.coverage, 100);
+  assert.equal(after.counts.Open, 2);
+  assert.equal(after.review.length, 0);
+});
+
+test('report export contains aggregate counts and excludes customer fields', () => {
+  const csv = require('./queue').summaryCsv(snapshot(tickets, classify));
+  assert.match(csv, /Inbox,Open,2/);
+  assert.match(csv, /Open by decision,matched,1/);
+  assert.match(csv, /High priority by category,Billing,1/);
+  assert.doesNotMatch(csv, /Alex|Jo,|Pia|club|charged|Partners|54/);
+});

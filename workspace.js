@@ -163,6 +163,7 @@ const Workspace = (() => {
         status.textContent = 'Choose a passage. Only the FAQ you save will be stored.';
         for (const p of passages) {
           const section = el('details');
+          section.open = passages.length === 1;
           section.append(el('summary', p.title), el('p', p.answer), button('Review FAQ', () => {
             dialog.close();
             openForm('faq');

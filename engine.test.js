@@ -40,3 +40,19 @@ test('tied matches and an empty index are rejected', () => {
   assert.equal(retrieve('invoice', [articles[1], articles[1]]), null);
   assert.equal(retrieve('invoice', []), null);
 });
+
+test('review reasons distinguish vague input, close matches and absent topics', () => {
+  assert.equal(analyze('my order').reason, 'vague');
+  assert.equal(analyze('invoice', [articles[1], articles[1]]).reason, 'ambiguous');
+  assert.equal(analyze('nonprofit team plan').reason, 'missing');
+  assert.equal(analyze('duplicate charge charged twice').reason, 'matched');
+});
+
+test('sensitive cues always withhold suggestions even with a matching FAQ', () => {
+  for (const word of ['compromised', 'unauthorised', 'account takeover', 'stolen']) {
+    const result = analyze(word + ' reset password');
+    assert.equal(result.reason, 'sensitive');
+    assert.equal(result.match, null);
+    assert.equal(result.priority, 'High');
+  }
+});
