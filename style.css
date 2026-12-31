@@ -87,3 +87,17 @@ footer { padding:22px 0 32px; text-align:center }
   .stats { grid-template-columns:1fr 1fr }
   .stats>div { padding:14px }
 }
+.demo-info { margin:-10px 0 16px; font-size:14px; color:var(--teal) }
+.demo-info summary, .demo-info a { font-weight:600; color:var(--teal) }
+.demo-info[open] { background:white; padding:16px; border-radius:12px }
+.local button { margin-left:12px; color:var(--ink); padding:6px 10px }
+#sync { display:inline-block; max-width:280px; overflow-wrap:anywhere; vertical-align:middle }
+dialog { max-height:85vh; overflow:auto }
+dialog details { padding:12px 0; border-bottom:1px solid var(--line) }
+dialog [role=alert] { color:#98391a }
+.draft>button, #knowledge .pad>button { margin-top:12px }
+button:disabled { opacity:.65; cursor:wait }
+@media(max-width:950px) {
+  header .bar { flex-wrap:wrap; padding:12px 0 }
+  #sync { max-width:145px }
+}

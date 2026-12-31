@@ -1,5 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const localAccount = typeof Workspace !== 'undefined';
 const storageKey = 'supportmind.demo.v1';
 const initial = [
   ['Maya Singh', 'Charged twice for my order', 'Hi, I see two identical charges on my card for one order. I was charged twice and I’m frustrated. Can someone check this ASAP?'],
@@ -12,11 +13,12 @@ const initial = [
 
 let data = { tickets: initial, custom: [] };
 const storageWarning = () => { $('storage').textContent = 'Session only · storage unavailable'; };
-try {
+if (!localAccount) try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved?.tickets?.length && Array.isArray(saved.custom)) data = saved;
 } catch { storageWarning(); }
 function save() {
+  if (localAccount) return Workspace.schedule();
   try { localStorage.setItem(storageKey, JSON.stringify(data)); }
   catch { storageWarning(); }
 }
@@ -120,6 +122,7 @@ function detail(t) {
   input.setAttribute('aria-label', 'Reply draft');
   input.placeholder = 'Write a reply for review…';
   input.rows = 6;
+  input.maxLength = 8000;
   input.value = t.draft ?? (source ? 'Hi ' + t.name.split(' ')[0] + ',\n\n' + source.answer : '');
   input.oninput = () => { t.draft = input.value; save(); };
   const copy = button('Copy reply', async () => {
@@ -133,6 +136,7 @@ function detail(t) {
     }
   }, 'primary');
   draft.append(input, row(el('small', 'Review before sharing'), copy));
+  if (localAccount && source) draft.append(...Workspace.drafting(t, source, input));
   $('detail').append(title, message, draft);
 }
 
@@ -194,6 +198,7 @@ function navigate(page) {
 function openForm(kind) {
   const ticket = kind === 'ticket';
   $('entry').reset();
+  $('entry').querySelectorAll('input, textarea').forEach(field => field.setCustomValidity(''));
   $('entry').dataset.kind = kind;
   $('modalTitle').textContent = ticket ? 'New ticket' : 'New FAQ';
   $('firstLabel').textContent = ticket ? 'Customer name' : 'Article title';
@@ -206,7 +211,13 @@ $('entry').onsubmit = event => {
   event.preventDefault();
   const form = event.target;
   const [a, b, c] = ['first', 'second', 'third'].map(k => form.elements[k].value.trim());
-  if (!a || !b || !c) return notify('Please complete every field');
+  if (!a || !b || !c) {
+    const field = [...form.querySelectorAll('input, textarea')].find(item => !item.value.trim());
+    field.setCustomValidity('Please enter more than spaces.');
+    field.oninput = () => field.setCustomValidity('');
+    field.reportValidity();
+    return;
+  }
   if (form.dataset.kind === 'ticket') {
     active = data.tickets[0].id + 1;
     data.tickets.unshift({ id: active, name: a, subject: b, body: c, done: false });
@@ -225,4 +236,15 @@ $('add').onclick = () => openForm('faq');
 $('close').onclick = () => $('modal').close();
 $('search').oninput = renderInbox;
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => navigate(b.dataset.page); });
-navigate('inbox');
+if (localAccount) {
+  Workspace.start();
+} else {
+  navigate('inbox');
+  const help = el('details', undefined, 'demo-info');
+  const link = el('a', 'View setup instructions');
+  link.href = 'https://github.com/vedakoshiya/supportmind-ai#local-workspace';
+  help.append(el('summary', 'Try the demo'), el('p',
+    'Open a ticket and expand Source to check the reply. Try the nonprofit request to see how an unanswered question is handled. Add a matching FAQ in Knowledge base, then reopen the ticket.'),
+    el('p', 'Sign-in, PDF import and model-assisted drafts run in the optional local workspace.'), link);
+  document.querySelector('.heading').after(help);
+}
