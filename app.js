@@ -284,7 +284,17 @@ function renderReports() {
       el('span', reviewReasons[result.reason][0], 'reason'), el('span', 'Review →'));
     tasks.append(task);
   }
-  $('analytics').replaceChildren(stats, overview, tasks);
+  const download = button('Export summary CSV', () => {
+    const csv = DeskQueue.summaryCsv(report);
+    const link = el('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = 'supportmind-summary.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  });
+  const tools = row(el('small', 'All tickets · Counts only, no customer details'), download);
+  tools.classList.add('report-tools');
+  $('analytics').replaceChildren(stats, overview, tasks, tools);
 }
 function navigate(page) {
   const titles = { inbox: 'Team inbox', knowledge: 'Knowledge base', reports: 'Analytics' };

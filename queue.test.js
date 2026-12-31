@@ -65,3 +65,11 @@ test('adding a matching policy updates coverage without closing the ticket', () 
   assert.equal(after.counts.Open, 2);
   assert.equal(after.review.length, 0);
 });
+
+test('report export contains aggregate counts and excludes customer fields', () => {
+  const csv = require('./queue').summaryCsv(snapshot(tickets, classify));
+  assert.match(csv, /Inbox,Open,2/);
+  assert.match(csv, /Open by decision,matched,1/);
+  assert.match(csv, /High priority by category,Billing,1/);
+  assert.doesNotMatch(csv, /Alex|Jo,|Pia|club|charged|Partners|54/);
+});

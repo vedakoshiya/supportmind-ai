@@ -43,6 +43,20 @@ const DeskQueue = (() => {
     };
   }
 
-  return { build, snapshot };
+  // Export only fixed labels and aggregate counts. No customer fields or draft text.
+  function summaryCsv({counts, categories, reasons}) {
+    const rows = [
+      ['Group', 'Label', 'Tickets'],
+      ...Object.entries(counts).map(([key, n]) => ['Inbox', key, n]),
+      ...Object.entries(reasons).map(([key, n]) => ['Open by decision', key, n])
+    ];
+    for (const {name, total, high, review} of categories) {
+      rows.push(['Open by category', name, total], ['High priority by category', name, high],
+        ['Needs review by category', name, review]);
+    }
+    return rows.map(row => row.join(',')).join('\r\n') + '\r\n';
+  }
+
+  return { build, snapshot, summaryCsv };
 })();
 if (typeof module !== 'undefined') module.exports = DeskQueue;

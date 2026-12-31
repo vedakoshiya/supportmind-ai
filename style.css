@@ -228,3 +228,5 @@ nav button[aria-pressed=true] { background:#214a4e; color:#b0f4df }
   .coverage { flex-wrap:wrap }
   .coverage>div:last-child { flex:1; min-width:155px }
 }
+
+.report-tools { flex-wrap:wrap }
