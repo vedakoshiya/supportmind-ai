@@ -30,7 +30,7 @@
         </div>
         <div id="queue" aria-label="Ticket list"></div>
       </aside>
-      <article id="detail"></article>
+      <article id="detail" tabindex="-1"></article>
     </section>
     <section id="knowledge" hidden>
       <div class="split">
@@ -48,10 +48,13 @@
   <dialog id="modal" aria-labelledby="modalTitle">
     <form id="entry">
       <div class="bar"><h2 id="modalTitle"></h2><button type="button" aria-label="Close dialog" id="close">×</button></div>
+      <div id="preview" role="status" hidden></div>
+      <button type="button" id="sample" hidden>Use fictional store policy</button>
       <label><span id="firstLabel"></span><input name="first" required maxlength="60" autofocus></label>
       <label><span id="secondLabel"></span><input name="second" required maxlength="120"></label>
       <label><span id="thirdLabel"></span><textarea rows="5" required name="third" maxlength="2500"></textarea></label>
       <p>Use fictional examples. Saved in this browser only.</p>
+      <div id="form-error" role="alert"></div>
       <button id="save" class="primary"></button>
     </form>
   </dialog>

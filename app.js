@@ -121,6 +121,20 @@ function renderInbox() {
   detail(ticket, info.get(ticket.id));
 }
 
+const reviewReasons = {
+  missing: ['Missing guidance', 'No reliable FAQ match. Ask a policy owner for the answer before adding guidance.'],
+  sensitive: ['Sensitive request', 'Route this to a specialist. Suggested replies are paused for this request.'],
+  vague: ['More detail needed', 'Ask a clarifying question before choosing a policy.'],
+  ambiguous: ['Overlapping answers', 'Several FAQs scored similarly. Check the articles before writing a reply.']
+};
+
+function focusTicket(id) {
+  active = id;
+  filterBy('All');
+  $('detail').focus({preventScroll: true});
+  if (window.innerWidth < 761) $('detail').scrollIntoView();
+}
+
 function detail(t, info) {
   const title = el('div', undefined, 'title');
   const toggle = button(t.done ? 'Reopen' : '✓  Resolve', () => {
@@ -149,7 +163,12 @@ function detail(t, info) {
       el('small', 'Matched words · ' + info.match.hits.join(', ')));
     draft.append(reference);
   } else {
-    draft.append(el('p', 'No reliable FAQ match. Check the request before writing a reply.'));
+    const [label, guidance] = reviewReasons[info.reason];
+    draft.classList.add('review');
+    draft.append(el('p', label + ' · ' + guidance));
+    if (info.reason === 'missing' && !t.done) {
+      draft.append(button('Create FAQ from ticket', () => openForm('faq', t), 'add-policy'));
+    }
   }
   const input = el('textarea');
   input.setAttribute('aria-label', 'Reply draft');
@@ -248,9 +267,10 @@ function navigate(page) {
   ({ inbox: renderInbox, knowledge: renderKnowledge, reports: renderReports })[page]();
 }
 
-function openForm(kind) {
+function openForm(kind, origin = null) {
   const ticket = kind === 'ticket';
   $('entry').reset();
+  notifyForm('');
   $('entry').querySelectorAll('input, textarea').forEach(field => field.setCustomValidity(''));
   $('entry').dataset.kind = kind;
   $('modalTitle').textContent = ticket ? 'New ticket' : 'New FAQ';
@@ -258,8 +278,39 @@ function openForm(kind) {
   $('secondLabel').textContent = ticket ? 'Subject' : 'Keywords or example question';
   $('thirdLabel').textContent = ticket ? 'Customer message' : 'Approved answer';
   $('save').textContent = ticket ? 'Create ticket' : 'Save FAQ';
+  const fields = $('entry').elements;
+  fields.first.maxLength = ticket ? 60 : 100;
+  fields.second.maxLength = ticket ? 120 : 240;
+  $('entry').dataset.origin = origin ? String(origin.id) : '';
+  const preview = $('preview');
+  preview.hidden = !origin;
+  $('sample').hidden = !origin || localAccount || origin.id !== 1045;
+  if (origin) {
+    fields.first.value = origin.subject.slice(0, 100);
+    fields.second.value = origin.body.slice(0, 240);
+    const refresh = () => {
+      const proposed = {title: fields.first.value, terms: fields.second.value};
+      const result = Support.analyze(origin.subject + ' ' + origin.body, [proposed, ...library()]);
+      const matched = result.match?.article === proposed;
+      preview.textContent = 'Ticket #' + origin.id + (matched
+        ? ' matches this FAQ. Remove personal details and use approved policy text only.'
+        : ' still needs review. Try more specific keywords.');
+    };
+    fields.first.oninput = fields.second.oninput = refresh;
+    $('sample').onclick = () => {
+      fields.first.value = 'Nonprofit discounts';
+      fields.second.value = 'nonprofit organizations discount team plan';
+      fields.third.value = 'Please contact our partnerships team to check eligibility.';
+      fields.third.setCustomValidity('');
+      refresh();
+    };
+    refresh();
+  } else {
+    fields.first.oninput = fields.second.oninput = null;
+  }
   $('modal').showModal();
 }
+function notifyForm(message) { $('form-error').textContent = message; }
 $('entry').onsubmit = event => {
   event.preventDefault();
   const form = event.target;
@@ -267,19 +318,32 @@ $('entry').onsubmit = event => {
   if (!a || !b || !c) {
     const field = [...form.querySelectorAll('input, textarea')].find(item => !item.value.trim());
     field.setCustomValidity('Please enter more than spaces.');
-    field.oninput = () => field.setCustomValidity('');
+    field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
     field.reportValidity();
     return;
   }
   if (form.dataset.kind === 'ticket') {
-    active = data.tickets[0].id + 1;
+    if (data.tickets.length >= 500) return notifyForm('This workspace holds up to 500 tickets.');
+    active = Math.max(...data.tickets.map(t => t.id)) + 1;
     data.tickets.unshift({ id: active, name: a, subject: b, body: c, done: false });
     filter = 'Open';
     $('search').value = '';
     navigate('inbox');
   } else {
-    data.custom.unshift({ title: a, terms: b, answer: c });
-    renderKnowledge();
+    if (data.custom.length >= 200) return notifyForm('This workspace holds up to 200 custom FAQs.');
+    const origin = data.tickets.find(t => t.id === Number(form.dataset.origin));
+    const article = { title: a, terms: b, answer: c };
+    if (origin) {
+      const next = Support.analyze(origin.subject + ' ' + origin.body, [article, ...library()]);
+      if (next.match?.article !== article) return notifyForm('Use wording that matches the original question.');
+    }
+    const before = DeskQueue.snapshot(data.tickets, analyze).reasons.matched;
+    data.custom.unshift(article);
+    if (origin) {
+      focusTicket(origin.id);
+      const after = DeskQueue.snapshot(data.tickets, analyze).reasons.matched;
+      notify('FAQ matches · Open tickets with sources ' + before + ' → ' + after);
+    } else renderKnowledge();
   }
   save();
   $('modal').close();

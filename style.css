@@ -179,3 +179,10 @@ nav button[aria-pressed=true] { background:#214a4e; color:#b0f4df }
   .local { font-size:12px }
   .brand { font-size:18px }
 }
+
+.draft.review { background:#f7f5ff; border-color:#e3defa }
+.review strong, .add-policy { color:#594092 }
+.review .add-policy { margin:0 0 15px }
+#preview { margin:16px 0 10px; padding:12px; border-radius:8px; background:#e9f8f2; font-size:14px }
+#form-error:not(:empty) { margin:12px 0 }
+#detail:focus { outline:none }
